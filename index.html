@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -607,4 +606,148 @@ function flipCard(button, card) {
 
         const selectedCards = [
             firstCard,
-           
+            secondCard
+        ];
+
+        setTimeout(() => {
+
+            selectedCards.forEach(item => {
+
+                if (item.card.emoji === "⭐") {
+
+                    item.button.classList.add("matched");
+
+                    item.button.disabled = true;
+
+                } else {
+
+                    item.button.classList.remove("open");
+
+                    item.button.textContent = "?";
+
+                    item.button.setAttribute(
+                        "aria-label",
+                        "Hidden card"
+                    );
+                }
+            });
+
+            message.textContent =
+                "⭐ Bonus star found!";
+
+            firstCard = null;
+
+            secondCard = null;
+
+            locked = false;
+
+        }, 700);
+
+        return;
+    }
+
+    // =================================
+    // MATCHING PAIR
+    // =================================
+
+    if (
+        firstCard.card.emoji ===
+        secondCard.card.emoji
+    ) {
+
+        firstCard.button.classList.add("matched");
+
+        secondCard.button.classList.add("matched");
+
+        firstCard.button.disabled = true;
+
+        secondCard.button.disabled = true;
+
+        matchedPairs++;
+
+        message.textContent =
+            "Great job! You found a pair! 🎉";
+
+        firstCard = null;
+
+        secondCard = null;
+
+        if (matchedPairs === 12) {
+
+            clearInterval(timerInterval);
+
+            message.textContent =
+                "🎉 Congratulations! You found all 12 pairs!";
+        }
+
+        return;
+    }
+
+    // =================================
+    // NOT MATCHING
+    // =================================
+
+    locked = true;
+
+    setTimeout(() => {
+
+        firstCard.button.textContent = "?";
+
+        secondCard.button.textContent = "?";
+
+        firstCard.button.classList.remove("open");
+
+        secondCard.button.classList.remove("open");
+
+        firstCard.button.setAttribute(
+            "aria-label",
+            "Hidden card"
+        );
+
+        secondCard.button.setAttribute(
+            "aria-label",
+            "Hidden card"
+        );
+
+        firstCard = null;
+
+        secondCard = null;
+
+        locked = false;
+
+        message.textContent =
+            "Try again! Find matching pairs.";
+
+    }, 900);
+}
+
+// =====================================
+// START GAME WHEN PAGE LOADS
+// =====================================
+
+startGame();
+
+// =====================================
+// OFFLINE SERVICE WORKER
+// =====================================
+
+if ("serviceWorker" in navigator) {
+
+    window.addEventListener("load", () => {
+
+        navigator.serviceWorker.register(
+            "./service-worker.js"
+        ).catch(error => {
+
+            console.log(
+                "Service worker error:",
+                error
+            );
+        });
+    });
+}
+
+</script>
+
+</body>
+</html>
