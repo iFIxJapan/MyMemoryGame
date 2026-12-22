@@ -88,7 +88,8 @@ h1 {
     margin: 18px;
 }
 
-button.control {
+.control {
+    display: inline-block;
     background: #2563eb;
     color: white;
     border: none;
@@ -97,10 +98,18 @@ button.control {
     border-radius: 9px;
     font-size: 16px;
     cursor: pointer;
+    text-decoration: none;
 }
 
-button.control:active {
+.control:active {
     transform: scale(0.97);
+}
+
+.subscribe {
+    background: #e62117;
+    font-weight: bold;
+    padding: 13px 22px;
+    margin-top: 10px;
 }
 
 #message {
@@ -113,9 +122,10 @@ button.control:active {
 
 footer {
     margin-top: 25px;
-    font-size: 12px;
+    font-size: 13px;
     color: #777;
 }
+
 </style>
 </head>
 
@@ -134,7 +144,18 @@ footer {
 <div id="message">Good luck! Find the matching pairs.</div>
 
 <div class="buttons">
-    <button class="control" onclick="startGame()">🔄 Restart</button>
+    <button class="control" onclick="startGame()">
+        🔄 Restart
+    </button>
+
+    <br>
+
+    <a class="control subscribe"
+       href="https://www.youtube.com/@iFixJapan?sub_confirmation=1"
+       target="_blank"
+       rel="noopener noreferrer">
+       ❤️ Subscribe for More Games
+    </a>
 </div>
 
 <footer>
@@ -218,17 +239,21 @@ function startGame() {
         button.className = "card";
         button.textContent = "?";
         button.setAttribute("aria-label", "Hidden card");
-        button.dataset.index = index;
 
-        button.addEventListener("click", () => flipCard(button, card));
+        button.addEventListener("click", () => {
+            flipCard(button, card);
+        });
 
         game.appendChild(button);
     });
 }
 
 function flipCard(button, card) {
-    if (locked || button.classList.contains("open") ||
-        button.classList.contains("matched")) {
+    if (
+        locked ||
+        button.classList.contains("open") ||
+        button.classList.contains("matched")
+    ) {
         return;
     }
 
@@ -248,19 +273,26 @@ function flipCard(button, card) {
     movesDisplay.textContent = moves;
 
     // Special bonus star
-    if (firstCard.card.emoji === "⭐" ||
-        secondCard.card.emoji === "⭐") {
-
+    if (
+        firstCard.card.emoji === "⭐" ||
+        secondCard.card.emoji === "⭐"
+    ) {
         locked = true;
 
+        const selectedCards = [firstCard, secondCard];
+
         setTimeout(() => {
-            [firstCard, secondCard].forEach(item => {
+            selectedCards.forEach(item => {
                 if (item.card.emoji === "⭐") {
                     item.button.classList.add("matched");
                     item.button.disabled = true;
                 } else {
                     item.button.classList.remove("open");
                     item.button.textContent = "?";
+                    item.button.setAttribute(
+                        "aria-label",
+                        "Hidden card"
+                    );
                 }
             });
 
@@ -289,6 +321,7 @@ function flipCard(button, card) {
 
         if (matchedPairs === 12) {
             clearInterval(timerInterval);
+
             message.textContent =
                 "🎉 Congratulations! You found all 12 pairs!";
         }
@@ -321,7 +354,9 @@ startGame();
 if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
         navigator.serviceWorker.register("./service-worker.js")
-            .catch(error => console.log("Service worker:", error));
+            .catch(error => {
+                console.log("Service worker:", error);
+            });
     });
 }
 </script>
