@@ -1,0 +1,9 @@
+
+{
+  "name": "My Memory Game",
+  "short_name": "Memory Game",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#eaf2ff",
+  "theme_color": "#2563eb"
+}

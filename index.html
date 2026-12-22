@@ -1,0 +1,330 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2563eb">
+
+<title>My Memory Game</title>
+
+<link rel="manifest" href="manifest.json">
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 15px;
+    font-family: Arial, sans-serif;
+    background: #eaf2ff;
+    color: #222;
+    text-align: center;
+}
+
+h1 {
+    color: #2563eb;
+    margin: 12px 0 5px;
+}
+
+.subtitle {
+    color: #555;
+    margin-bottom: 18px;
+}
+
+.info {
+    display: flex;
+    justify-content: center;
+    gap: 25px;
+    margin: 15px 0;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.game {
+    width: min(95vw, 460px);
+    margin: 15px auto;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 7px;
+}
+
+.card {
+    aspect-ratio: 1 / 1;
+    border: none;
+    border-radius: 12px;
+    background: #2563eb;
+    color: white;
+    font-size: clamp(25px, 8vw, 43px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    padding: 0;
+    box-shadow: 0 3px 5px #0002;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+}
+
+.card.open {
+    background: white;
+    color: #222;
+    border: 2px solid #2563eb;
+}
+
+.card.matched {
+    background: #c9f7d5;
+    border: 2px solid #22a05a;
+    cursor: default;
+}
+
+.card:disabled {
+    opacity: 1;
+}
+
+.buttons {
+    margin: 18px;
+}
+
+button.control {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    margin: 5px;
+    border-radius: 9px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button.control:active {
+    transform: scale(0.97);
+}
+
+#message {
+    min-height: 28px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #168344;
+    margin: 12px;
+}
+
+footer {
+    margin-top: 25px;
+    font-size: 12px;
+    color: #777;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🧠 My Memory Game</h1>
+<p class="subtitle">Find all matching emoji pairs!</p>
+
+<div class="info">
+    <div>Moves: <span id="moves">0</span></div>
+    <div>Time: <span id="timer">00:00</span></div>
+</div>
+
+<div class="game" id="game"></div>
+
+<div id="message">Good luck! Find the matching pairs.</div>
+
+<div class="buttons">
+    <button class="control" onclick="startGame()">🔄 Restart</button>
+</div>
+
+<footer>
+    Made with ❤️ by IfixJapan
+</footer>
+
+<script>
+const emojis = [
+    "🐱", "🐶", "🐼", "🦊",
+    "🐸", "🦁", "🐵", "🐰",
+    "🐻", "🐯", "🐨", "🐷"
+];
+
+let cards = [];
+let firstCard = null;
+let secondCard = null;
+let locked = false;
+let moves = 0;
+let matchedPairs = 0;
+let seconds = 0;
+let timerInterval = null;
+let started = false;
+
+const game = document.getElementById("game");
+const movesDisplay = document.getElementById("moves");
+const timerDisplay = document.getElementById("timer");
+const message = document.getElementById("message");
+
+function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+}
+
+function startTimer() {
+    if (started) return;
+
+    started = true;
+
+    timerInterval = setInterval(() => {
+        seconds++;
+
+        const min = String(Math.floor(seconds / 60)).padStart(2, "0");
+        const sec = String(seconds % 60).padStart(2, "0");
+
+        timerDisplay.textContent = min + ":" + sec;
+    }, 1000);
+}
+
+function startGame() {
+    clearInterval(timerInterval);
+
+    cards = shuffle([
+        ...emojis,
+        ...emojis,
+        "⭐"
+    ].map((emoji, index) => ({
+        emoji,
+        id: index
+    })));
+
+    firstCard = null;
+    secondCard = null;
+    locked = false;
+    moves = 0;
+    matchedPairs = 0;
+    seconds = 0;
+    started = false;
+
+    movesDisplay.textContent = "0";
+    timerDisplay.textContent = "00:00";
+    message.textContent = "Good luck! Find the matching pairs.";
+
+    game.innerHTML = "";
+
+    cards.forEach((card, index) => {
+        const button = document.createElement("button");
+
+        button.className = "card";
+        button.textContent = "?";
+        button.setAttribute("aria-label", "Hidden card");
+        button.dataset.index = index;
+
+        button.addEventListener("click", () => flipCard(button, card));
+
+        game.appendChild(button);
+    });
+}
+
+function flipCard(button, card) {
+    if (locked || button.classList.contains("open") ||
+        button.classList.contains("matched")) {
+        return;
+    }
+
+    startTimer();
+
+    button.textContent = card.emoji;
+    button.classList.add("open");
+    button.setAttribute("aria-label", card.emoji);
+
+    if (!firstCard) {
+        firstCard = { button, card };
+        return;
+    }
+
+    secondCard = { button, card };
+    moves++;
+    movesDisplay.textContent = moves;
+
+    // Special bonus star
+    if (firstCard.card.emoji === "⭐" ||
+        secondCard.card.emoji === "⭐") {
+
+        locked = true;
+
+        setTimeout(() => {
+            [firstCard, secondCard].forEach(item => {
+                if (item.card.emoji === "⭐") {
+                    item.button.classList.add("matched");
+                    item.button.disabled = true;
+                } else {
+                    item.button.classList.remove("open");
+                    item.button.textContent = "?";
+                }
+            });
+
+            message.textContent = "⭐ Bonus star found!";
+
+            firstCard = null;
+            secondCard = null;
+            locked = false;
+        }, 700);
+
+        return;
+    }
+
+    // Matching pair
+    if (firstCard.card.emoji === secondCard.card.emoji) {
+        firstCard.button.classList.add("matched");
+        secondCard.button.classList.add("matched");
+
+        firstCard.button.disabled = true;
+        secondCard.button.disabled = true;
+
+        matchedPairs++;
+
+        firstCard = null;
+        secondCard = null;
+
+        if (matchedPairs === 12) {
+            clearInterval(timerInterval);
+            message.textContent =
+                "🎉 Congratulations! You found all 12 pairs!";
+        }
+
+        return;
+    }
+
+    // Not matching
+    locked = true;
+
+    setTimeout(() => {
+        firstCard.button.textContent = "?";
+        secondCard.button.textContent = "?";
+
+        firstCard.button.classList.remove("open");
+        secondCard.button.classList.remove("open");
+
+        firstCard.button.setAttribute("aria-label", "Hidden card");
+        secondCard.button.setAttribute("aria-label", "Hidden card");
+
+        firstCard = null;
+        secondCard = null;
+        locked = false;
+    }, 900);
+}
+
+startGame();
+
+// Register offline service worker
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./service-worker.js")
+            .catch(error => console.log("Service worker:", error));
+    });
+}
+</script>
+
+</body>
+</html>
