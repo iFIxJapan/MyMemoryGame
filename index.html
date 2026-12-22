@@ -106,6 +106,14 @@ h1 {
     font-weight: bold;
 }
 
+.music-hint {
+    font-size: 13px;
+    color: #666;
+    margin: 5px auto 12px;
+    max-width: 350px;
+    line-height: 1.5;
+}
+
 #message {
     min-height: 28px;
     font-size: 18px;
@@ -161,6 +169,11 @@ footer {
 
     <p id="musicStatus">
         Tap Music to enjoy the background melody.
+    </p>
+
+    <p class="music-hint">
+        📱 iPhone users: If you cannot hear music,
+        please turn off Silent Mode and turn up your volume.
     </p>
 
     <a class="control subscribe"
@@ -366,8 +379,6 @@ function stopMusic() {
 
 function toggleMusic() {
 
-    // If music is already playing, stop it.
-
     if (musicEnabled) {
 
         stopMusic();
@@ -389,8 +400,6 @@ function toggleMusic() {
 
     try {
 
-        // Create audio context during button tap.
-
         if (!audioContext) {
 
             audioContext = new AudioClass();
@@ -401,8 +410,6 @@ function toggleMusic() {
 
         musicStatus.textContent =
             "Preparing music...";
-
-        // Resume audio directly from user interaction.
 
         const resumePromise = audioContext.resume();
 
@@ -593,9 +600,7 @@ function flipCard(button, card) {
 
     movesDisplay.textContent = moves;
 
-    // =================================
     // BONUS STAR
-    // =================================
 
     if (
         firstCard.card.emoji === "⭐" ||
@@ -646,9 +651,7 @@ function flipCard(button, card) {
         return;
     }
 
-    // =================================
     // MATCHING PAIR
-    // =================================
 
     if (
         firstCard.card.emoji ===
@@ -683,9 +686,7 @@ function flipCard(button, card) {
         return;
     }
 
-    // =================================
     // NOT MATCHING
-    // =================================
 
     locked = true;
 
