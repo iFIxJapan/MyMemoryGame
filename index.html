@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,7 +6,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2563eb">
 
-<title>My Memory Game - Audio Test</title>
+<title>My Memory Game</title>
+
+<link rel="manifest" href="manifest.json">
 
 <style>
 * {
@@ -89,19 +92,15 @@ h1 {
     font-size: 16px;
     cursor: pointer;
     text-decoration: none;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.test-button {
-    background: #7c3aed;
-    font-size: 18px;
-    font-weight: bold;
-    padding: 15px 25px;
 }
 
 .subscribe {
     background: #e62117;
     font-weight: bold;
+}
+
+.music-button {
+    background: #7c3aed;
 }
 
 #message {
@@ -110,34 +109,6 @@ h1 {
     font-weight: bold;
     color: #168344;
     margin: 12px;
-}
-
-#diagnostics {
-    background: white;
-    border: 2px solid #2563eb;
-    border-radius: 12px;
-    padding: 15px;
-    margin: 20px auto;
-    max-width: 460px;
-    text-align: left;
-    overflow-wrap: anywhere;
-}
-
-#diagnostics h3 {
-    text-align: center;
-    color: #2563eb;
-}
-
-#diagnostics p {
-    font-size: 14px;
-    line-height: 1.6;
-}
-
-#result {
-    font-weight: bold;
-    font-size: 17px;
-    text-align: center;
-    color: #168344;
 }
 
 footer {
@@ -165,15 +136,14 @@ footer {
 </div>
 
 <div>
-
     <button class="control" onclick="startGame()">
         🔄 Restart
     </button>
 
-    <br>
-
-    <button class="control test-button" onclick="testSound()">
-        🔔 TEST SOUND
+    <button class="control music-button"
+            id="musicButton"
+            onclick="toggleMusic()">
+        🔇 Music: OFF
     </button>
 
     <br>
@@ -184,33 +154,6 @@ footer {
        rel="noopener noreferrer">
        ❤️ Subscribe for More Games
     </a>
-
-</div>
-
-<div id="diagnostics">
-
-    <h3>🔧 Audio Diagnostics</h3>
-
-    <p id="support">
-        Audio support: Not tested
-    </p>
-
-    <p id="context">
-        Audio Context: Not started
-    </p>
-
-    <p id="state">
-        Audio State: Waiting
-    </p>
-
-    <p id="platform">
-        Device: Detecting...
-    </p>
-
-    <p id="result">
-        Tap TEST SOUND to begin.
-    </p>
-
 </div>
 
 <footer>
@@ -237,9 +180,19 @@ let seconds = 0;
 let timerInterval = null;
 let started = false;
 
-// AUDIO SETTINGS
+// MUSIC SETTINGS
 
+let musicEnabled = false;
 let audioContext = null;
+let musicTimer = null;
+let musicStep = 0;
+
+const melody = [
+    523.25, 659.25, 783.99, 659.25,
+    587.33, 698.46, 880.00, 698.46,
+    523.25, 659.25, 783.99, 1046.50,
+    880.00, 783.99, 659.25, 523.25
+];
 
 // PAGE ELEMENTS
 
@@ -247,145 +200,130 @@ const game = document.getElementById("game");
 const movesDisplay = document.getElementById("moves");
 const timerDisplay = document.getElementById("timer");
 const message = document.getElementById("message");
-
-const supportDisplay = document.getElementById("support");
-const contextDisplay = document.getElementById("context");
-const stateDisplay = document.getElementById("state");
-const platformDisplay = document.getElementById("platform");
-const resultDisplay = document.getElementById("result");
-
-// DEVICE INFORMATION
-
-const isIOS =
-    /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" &&
-     navigator.maxTouchPoints > 1);
-
-platformDisplay.textContent =
-    "Device: " + (isIOS ? "iPhone / iPad" : navigator.userAgent);
+const musicButton = document.getElementById("musicButton");
 
 // SHUFFLE CARDS
 
 function shuffle(array) {
-
     for (let i = array.length - 1; i > 0; i--) {
-
         const j = Math.floor(Math.random() * (i + 1));
-
         [array[i], array[j]] = [array[j], array[i]];
     }
-
     return array;
 }
 
-// AUDIO TEST
+// PLAY ONE MUSIC NOTE
 
-async function testSound() {
+function playNote(frequency) {
+    if (!audioContext || !musicEnabled) return;
 
-    resultDisplay.textContent = "Testing audio...";
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
 
-    const AudioClass =
-        window.AudioContext ||
-        window.webkitAudioContext;
+    oscillator.type = "sine";
+    oscillator.frequency.value = frequency;
 
-    supportDisplay.textContent =
-        "Audio support: " +
-        (AudioClass ? "SUPPORTED" : "NOT SUPPORTED");
+    gain.gain.setValueAtTime(
+        0.0001,
+        audioContext.currentTime
+    );
 
-    if (!AudioClass) {
+    gain.gain.exponentialRampToValueAtTime(
+        0.10,
+        audioContext.currentTime + 0.04
+    );
 
-        resultDisplay.textContent =
-            "❌ Your browser does not support Web Audio.";
+    gain.gain.exponentialRampToValueAtTime(
+        0.0001,
+        audioContext.currentTime + 0.25
+    );
 
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + 0.27);
+}
+
+// MUSIC LOOP
+
+function musicLoop() {
+    if (!musicEnabled) return;
+
+    playNote(melody[musicStep]);
+
+    musicStep = (musicStep + 1) % melody.length;
+
+    musicTimer = setTimeout(musicLoop, 300);
+}
+
+// START MUSIC
+
+function startMusic() {
+    const Audio = window.AudioContext ||
+                  window.webkitAudioContext;
+
+    if (!Audio) {
+        musicButton.textContent = "🎵 Audio unavailable";
+        musicEnabled = false;
         return;
     }
 
-    try {
+    if (!audioContext) {
+        audioContext = new Audio();
+    }
 
-        if (!audioContext) {
+    // Resume audio directly after the button tap
+    audioContext.resume().then(() => {
 
-            audioContext = new AudioClass();
-        }
+        if (!musicEnabled || musicTimer !== null) return;
 
-        contextDisplay.textContent =
-            "Audio Context: " + audioContext.constructor.name;
+        musicButton.textContent = "🔊 Music: ON";
 
-        stateDisplay.textContent =
-            "Audio State before resume: " + audioContext.state;
+        musicLoop();
 
-        // Resume directly from button tap
+    }).catch(error => {
+        console.log("Music error:", error);
+        musicButton.textContent = "⚠️ Tap Music Again";
+    });
+}
 
-        await audioContext.resume();
+// STOP MUSIC
 
-        stateDisplay.textContent =
-            "Audio State after resume: " + audioContext.state;
+function stopMusic() {
+    if (musicTimer !== null) {
+        clearTimeout(musicTimer);
+        musicTimer = null;
+    }
 
-        if (audioContext.state !== "running") {
+    if (audioContext &&
+        audioContext.state === "running") {
+        audioContext.suspend();
+    }
+}
 
-            resultDisplay.textContent =
-                "⚠️ Audio context did not start.";
+// MUSIC BUTTON
 
-            return;
-        }
+function toggleMusic() {
+    musicEnabled = !musicEnabled;
 
-        // CREATE TEST BEEP
-
-        const oscillator = audioContext.createOscillator();
-
-        const gain = audioContext.createGain();
-
-        oscillator.type = "sine";
-
-        oscillator.frequency.setValueAtTime(
-            800,
-            audioContext.currentTime
-        );
-
-        gain.gain.setValueAtTime(
-            0.2,
-            audioContext.currentTime
-        );
-
-        oscillator.connect(gain);
-
-        gain.connect(audioContext.destination);
-
-        oscillator.onended = () => {
-
-            resultDisplay.textContent =
-                "✅ Test completed! Did you hear the beep?";
-
-        };
-
-        oscillator.start();
-
-        oscillator.stop(
-            audioContext.currentTime + 0.5
-        );
-
-    } catch (error) {
-
-        resultDisplay.textContent =
-            "❌ ERROR: " + error.message;
-
-        contextDisplay.textContent =
-            "Audio Context: " +
-            (audioContext ? audioContext.state : "Not created");
-
-        console.log("Audio test error:", error);
+    if (musicEnabled) {
+        musicButton.textContent = "🔊 Starting...";
+        startMusic();
+    } else {
+        stopMusic();
+        musicButton.textContent = "🔇 Music: OFF";
     }
 }
 
 // GAME TIMER
 
 function startTimer() {
-
     if (started) return;
 
     started = true;
 
     timerInterval = setInterval(() => {
-
         seconds++;
 
         const min = String(
@@ -401,10 +339,9 @@ function startTimer() {
     }, 1000);
 }
 
-// START GAME
+// START OR RESTART GAME
 
 function startGame() {
-
     clearInterval(timerInterval);
 
     cards = shuffle([
@@ -433,18 +370,154 @@ function startGame() {
     game.innerHTML = "";
 
     cards.forEach(card => {
-
         const button = document.createElement("button");
 
         button.className = "card";
-
         button.textContent = "?";
-
         button.setAttribute("aria-label", "Hidden card");
 
         button.addEventListener("click", () => {
-
             flipCard(button, card);
-
         });
 
+        game.appendChild(button);
+    });
+}
+
+// FLIP CARD
+
+function flipCard(button, card) {
+
+    if (
+        locked ||
+        button.classList.contains("open") ||
+        button.classList.contains("matched")
+    ) return;
+
+    startTimer();
+
+    button.textContent = card.emoji;
+    button.classList.add("open");
+    button.setAttribute("aria-label", card.emoji);
+
+    if (!firstCard) {
+        firstCard = { button, card };
+        return;
+    }
+
+    secondCard = { button, card };
+
+    moves++;
+    movesDisplay.textContent = moves;
+
+    // BONUS STAR
+
+    if (
+        firstCard.card.emoji === "⭐" ||
+        secondCard.card.emoji === "⭐"
+    ) {
+        locked = true;
+
+        const selectedCards = [firstCard, secondCard];
+
+        setTimeout(() => {
+
+            selectedCards.forEach(item => {
+
+                if (item.card.emoji === "⭐") {
+                    item.button.classList.add("matched");
+                    item.button.disabled = true;
+                } else {
+                    item.button.classList.remove("open");
+                    item.button.textContent = "?";
+                    item.button.setAttribute(
+                        "aria-label",
+                        "Hidden card"
+                    );
+                }
+            });
+
+            message.textContent = "⭐ Bonus star found!";
+
+            firstCard = null;
+            secondCard = null;
+            locked = false;
+
+        }, 700);
+
+        return;
+    }
+
+    // MATCHING PAIR
+
+    if (firstCard.card.emoji === secondCard.card.emoji) {
+
+        firstCard.button.classList.add("matched");
+        secondCard.button.classList.add("matched");
+
+        firstCard.button.disabled = true;
+        secondCard.button.disabled = true;
+
+        matchedPairs++;
+
+        firstCard = null;
+        secondCard = null;
+
+        if (matchedPairs === 12) {
+            clearInterval(timerInterval);
+
+            message.textContent =
+                "🎉 Congratulations! You found all 12 pairs!";
+        }
+
+        return;
+    }
+
+    // NOT MATCHING
+
+    locked = true;
+
+    setTimeout(() => {
+
+        firstCard.button.textContent = "?";
+        secondCard.button.textContent = "?";
+
+        firstCard.button.classList.remove("open");
+        secondCard.button.classList.remove("open");
+
+        firstCard.button.setAttribute(
+            "aria-label",
+            "Hidden card"
+        );
+
+        secondCard.button.setAttribute(
+            "aria-label",
+            "Hidden card"
+        );
+
+        firstCard = null;
+        secondCard = null;
+        locked = false;
+
+    }, 900);
+}
+
+// START GAME
+
+startGame();
+
+// OFFLINE SERVICE WORKER
+
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./service-worker.js")
+            .catch(error => {
+                console.log("Service worker:", error);
+            });
+    });
+}
+
+</script>
+
+</body>
+</html>
