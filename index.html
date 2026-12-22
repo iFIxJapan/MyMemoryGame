@@ -5,15 +5,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2563eb">
-
 <title>My Memory Game</title>
-
 <link rel="manifest" href="manifest.json">
 
 <style>
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
     margin: 0;
@@ -29,17 +25,13 @@ h1 {
     margin: 12px 0 5px;
 }
 
-.subtitle {
-    color: #555;
-    margin-bottom: 18px;
-}
+.subtitle { color: #555; }
 
 .info {
     display: flex;
     justify-content: center;
     gap: 25px;
     margin: 15px 0;
-    font-size: 16px;
     font-weight: bold;
 }
 
@@ -52,7 +44,7 @@ h1 {
 }
 
 .card {
-    aspect-ratio: 1 / 1;
+    aspect-ratio: 1;
     border: none;
     border-radius: 12px;
     background: #2563eb;
@@ -77,23 +69,16 @@ h1 {
 .card.matched {
     background: #c9f7d5;
     border: 2px solid #22a05a;
-    cursor: default;
 }
 
-.card:disabled {
-    opacity: 1;
-}
-
-.buttons {
-    margin: 18px;
-}
+.card:disabled { opacity: 1; }
 
 .control {
     display: inline-block;
     background: #2563eb;
     color: white;
     border: none;
-    padding: 12px 24px;
+    padding: 12px 20px;
     margin: 5px;
     border-radius: 9px;
     font-size: 16px;
@@ -101,15 +86,13 @@ h1 {
     text-decoration: none;
 }
 
-.control:active {
-    transform: scale(0.97);
-}
-
 .subscribe {
     background: #e62117;
     font-weight: bold;
-    padding: 13px 22px;
-    margin-top: 10px;
+}
+
+.music-button {
+    background: #7c3aed;
 }
 
 #message {
@@ -125,7 +108,6 @@ footer {
     font-size: 13px;
     color: #777;
 }
-
 </style>
 </head>
 
@@ -143,9 +125,14 @@ footer {
 
 <div id="message">Good luck! Find the matching pairs.</div>
 
-<div class="buttons">
+<div>
     <button class="control" onclick="startGame()">
         🔄 Restart
+    </button>
+
+    <button class="control music-button" id="musicButton"
+            onclick="toggleMusic()">
+        🎵 Music: ON
     </button>
 
     <br>
@@ -179,10 +166,25 @@ let seconds = 0;
 let timerInterval = null;
 let started = false;
 
+// Music settings
+let musicEnabled = true;
+let audioContext = null;
+let musicTimer = null;
+let musicStep = 0;
+
+// Original cheerful melody
+const melody = [
+    523.25, 659.25, 783.99, 659.25,
+    587.33, 698.46, 880.00, 698.46,
+    523.25, 659.25, 783.99, 1046.50,
+    880.00, 783.99, 659.25, 523.25
+];
+
 const game = document.getElementById("game");
 const movesDisplay = document.getElementById("moves");
 const timerDisplay = document.getElementById("timer");
 const message = document.getElementById("message");
+const musicButton = document.getElementById("musicButton");
 
 function shuffle(array) {
     for (let i = array.length - 1; i > 0; i--) {
@@ -190,6 +192,91 @@ function shuffle(array) {
         [array[i], array[j]] = [array[j], array[i]];
     }
     return array;
+}
+
+// Play one soft musical note
+function playNote(frequency) {
+    if (!audioContext || !musicEnabled) return;
+
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+
+    oscillator.type = "sine";
+    oscillator.frequency.value = frequency;
+
+    gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+        0.045, audioContext.currentTime + 0.04
+    );
+    gain.gain.exponentialRampToValueAtTime(
+        0.0001, audioContext.currentTime + 0.22
+    );
+
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + 0.24);
+}
+
+// Play the melody continuously
+function musicLoop() {
+    if (!musicEnabled) return;
+
+    playNote(melody[musicStep]);
+
+    musicStep = (musicStep + 1) % melody.length;
+
+    musicTimer = setTimeout(musicLoop, 250);
+}
+
+// Start music after user interaction
+function startMusic() {
+    if (!musicEnabled || musicTimer !== null) return;
+
+    const Audio = window.AudioContext || window.webkitAudioContext;
+
+    if (!Audio) {
+        musicButton.textContent = "🎵 Music unavailable";
+        return;
+    }
+
+    if (!audioContext) {
+        audioContext = new Audio();
+    }
+
+    audioContext.resume().then(() => {
+        if (musicEnabled && musicTimer === null) {
+            musicLoop();
+        }
+    }).catch(error => {
+        console.log("Audio could not start:", error);
+    });
+}
+
+function stopMusic() {
+    if (musicTimer !== null) {
+        clearTimeout(musicTimer);
+        musicTimer = null;
+    }
+
+    if (audioContext && audioContext.state === "running") {
+        audioContext.suspend();
+    }
+}
+
+function toggleMusic() {
+    musicEnabled = !musicEnabled;
+
+    musicButton.textContent = musicEnabled
+        ? "🎵 Music: ON"
+        : "🔇 Music: OFF";
+
+    if (musicEnabled) {
+        startMusic();
+    } else {
+        stopMusic();
+    }
 }
 
 function startTimer() {
@@ -233,7 +320,7 @@ function startGame() {
 
     game.innerHTML = "";
 
-    cards.forEach((card, index) => {
+    cards.forEach(card => {
         const button = document.createElement("button");
 
         button.className = "card";
@@ -253,11 +340,10 @@ function flipCard(button, card) {
         locked ||
         button.classList.contains("open") ||
         button.classList.contains("matched")
-    ) {
-        return;
-    }
+    ) return;
 
     startTimer();
+    startMusic();
 
     button.textContent = card.emoji;
     button.classList.add("open");
@@ -269,6 +355,7 @@ function flipCard(button, card) {
     }
 
     secondCard = { button, card };
+
     moves++;
     movesDisplay.textContent = moves;
 
@@ -290,8 +377,7 @@ function flipCard(button, card) {
                     item.button.classList.remove("open");
                     item.button.textContent = "?";
                     item.button.setAttribute(
-                        "aria-label",
-                        "Hidden card"
+                        "aria-label", "Hidden card"
                     );
                 }
             });
@@ -321,7 +407,6 @@ function flipCard(button, card) {
 
         if (matchedPairs === 12) {
             clearInterval(timerInterval);
-
             message.textContent =
                 "🎉 Congratulations! You found all 12 pairs!";
         }
@@ -329,7 +414,7 @@ function flipCard(button, card) {
         return;
     }
 
-    // Not matching
+    // Cards do not match
     locked = true;
 
     setTimeout(() => {
@@ -354,9 +439,7 @@ startGame();
 if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
         navigator.serviceWorker.register("./service-worker.js")
-            .catch(error => {
-                console.log("Service worker:", error);
-            });
+            .catch(error => console.log("Service worker:", error));
     });
 }
 </script>
