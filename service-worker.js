@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "memory-game-v1";
+const CACHE_NAME = "memory-game-v2";
 
 const FILES = [
     "./",
