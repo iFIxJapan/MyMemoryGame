@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -11,9 +11,7 @@
 <link rel="manifest" href="manifest.json">
 
 <style>
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
     margin: 0;
@@ -29,9 +27,7 @@ h1 {
     margin: 12px 0 5px;
 }
 
-.subtitle {
-    color: #555;
-}
+.subtitle { color: #555; }
 
 .info {
     display: flex;
@@ -64,6 +60,7 @@ h1 {
     box-shadow: 0 3px 5px #0002;
     -webkit-tap-highlight-color: transparent;
     user-select: none;
+    touch-action: manipulation;
 }
 
 .card.open {
@@ -77,9 +74,7 @@ h1 {
     border: 2px solid #22a05a;
 }
 
-.card:disabled {
-    opacity: 1;
-}
+.card:disabled { opacity: 1; }
 
 .control {
     display: inline-block;
@@ -92,6 +87,7 @@ h1 {
     font-size: 16px;
     cursor: pointer;
     text-decoration: none;
+    touch-action: manipulation;
 }
 
 .subscribe {
@@ -99,9 +95,7 @@ h1 {
     font-weight: bold;
 }
 
-.music-button {
-    background: #7c3aed;
-}
+.music-button { background: #7c3aed; }
 
 #message {
     min-height: 28px;
@@ -202,7 +196,7 @@ const timerDisplay = document.getElementById("timer");
 const message = document.getElementById("message");
 const musicButton = document.getElementById("musicButton");
 
-// SHUFFLE CARDS
+// SHUFFLE
 
 function shuffle(array) {
     for (let i = array.length - 1; i > 0; i--) {
@@ -212,16 +206,38 @@ function shuffle(array) {
     return array;
 }
 
-// PLAY ONE MUSIC NOTE
+// CREATE AUDIO CONTEXT
+
+function createAudio() {
+    if (audioContext) return;
+
+    const Audio = window.AudioContext ||
+                  window.webkitAudioContext;
+
+    if (!Audio) {
+        musicButton.textContent = "Audio unavailable";
+        return;
+    }
+
+    audioContext = new Audio();
+}
+
+// PLAY NOTE
 
 function playNote(frequency) {
-    if (!audioContext || !musicEnabled) return;
+
+    if (!audioContext ||
+        !musicEnabled ||
+        audioContext.state !== "running") return;
 
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
 
     oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
+    oscillator.frequency.setValueAtTime(
+        frequency,
+        audioContext.currentTime
+    );
 
     gain.gain.setValueAtTime(
         0.0001,
@@ -229,7 +245,7 @@ function playNote(frequency) {
     );
 
     gain.gain.exponentialRampToValueAtTime(
-        0.10,
+        0.08,
         audioContext.currentTime + 0.04
     );
 
@@ -248,7 +264,13 @@ function playNote(frequency) {
 // MUSIC LOOP
 
 function musicLoop() {
-    if (!musicEnabled) return;
+
+    if (!musicEnabled ||
+        !audioContext ||
+        audioContext.state !== "running") {
+        musicTimer = null;
+        return;
+    }
 
     playNote(melody[musicStep]);
 
@@ -259,71 +281,99 @@ function musicLoop() {
 
 // START MUSIC
 
-function startMusic() {
-    const Audio = window.AudioContext ||
-                  window.webkitAudioContext;
+function toggleMusic() {
 
-    if (!Audio) {
-        musicButton.textContent = "🎵 Audio unavailable";
+    if (musicEnabled) {
         musicEnabled = false;
+
+        if (musicTimer !== null) {
+            clearTimeout(musicTimer);
+            musicTimer = null;
+        }
+
+        if (audioContext &&
+            audioContext.state === "running") {
+            audioContext.suspend();
+        }
+
+        musicButton.textContent = "🔇 Music: OFF";
         return;
     }
 
-    if (!audioContext) {
-        audioContext = new Audio();
-    }
+    createAudio();
 
-    // Resume audio directly after the button tap
-    audioContext.resume().then(() => {
+    if (!audioContext) return;
 
-        if (!musicEnabled || musicTimer !== null) return;
+    // IMPORTANT:
+    // Resume immediately inside the button click.
 
-        musicButton.textContent = "🔊 Music: ON";
+    musicEnabled = true;
+    musicButton.textContent = "🎵 Starting...";
 
-        musicLoop();
-
-    }).catch(error => {
-        console.log("Music error:", error);
-        musicButton.textContent = "⚠️ Tap Music Again";
-    });
-}
-
-// STOP MUSIC
-
-function stopMusic() {
     if (musicTimer !== null) {
         clearTimeout(musicTimer);
         musicTimer = null;
     }
 
-    if (audioContext &&
-        audioContext.state === "running") {
-        audioContext.suspend();
-    }
+    audioContext.resume().then(() => {
+
+        if (!musicEnabled) return;
+
+        musicButton.textContent = "🔊 Music: ON";
+
+        if (musicTimer === null) {
+            musicStep = 0;
+            musicLoop();
+        }
+
+    }).catch(error => {
+
+        musicEnabled = false;
+        musicButton.textContent = "⚠️ Tap Music Again";
+
+        console.log("Audio error:", error);
+
+    });
 }
 
-// MUSIC BUTTON
+// HANDLE IPHONE AUDIO INTERRUPTION
 
-function toggleMusic() {
-    musicEnabled = !musicEnabled;
+document.addEventListener("visibilitychange", () => {
 
-    if (musicEnabled) {
-        musicButton.textContent = "🔊 Starting...";
-        startMusic();
-    } else {
-        stopMusic();
-        musicButton.textContent = "🔇 Music: OFF";
+    if (document.hidden) {
+
+        if (musicTimer !== null) {
+            clearTimeout(musicTimer);
+            musicTimer = null;
+        }
+
+        return;
     }
-}
+
+    if (musicEnabled && audioContext) {
+
+        audioContext.resume().then(() => {
+
+            if (musicEnabled && musicTimer === null) {
+                musicLoop();
+            }
+
+        }).catch(error => {
+            console.log("Audio resume error:", error);
+        });
+    }
+});
 
 // GAME TIMER
 
 function startTimer() {
+
     if (started) return;
 
     started = true;
 
     timerInterval = setInterval(() => {
+
         seconds++;
 
         const min = String(
@@ -339,9 +389,10 @@ function startTimer() {
     }, 1000);
 }
 
-// START OR RESTART GAME
+// START GAME
 
 function startGame() {
+
     clearInterval(timerInterval);
 
     cards = shuffle([
@@ -370,6 +421,7 @@ function startGame() {
     game.innerHTML = "";
 
     cards.forEach(card => {
+
         const button = document.createElement("button");
 
         button.className = "card";
@@ -381,6 +433,7 @@ function startGame() {
         });
 
         game.appendChild(button);
+
     });
 }
 
@@ -416,6 +469,7 @@ function flipCard(button, card) {
         firstCard.card.emoji === "⭐" ||
         secondCard.card.emoji === "⭐"
     ) {
+
         locked = true;
 
         const selectedCards = [firstCard, secondCard];
@@ -425,16 +479,21 @@ function flipCard(button, card) {
             selectedCards.forEach(item => {
 
                 if (item.card.emoji === "⭐") {
+
                     item.button.classList.add("matched");
                     item.button.disabled = true;
+
                 } else {
+
                     item.button.classList.remove("open");
                     item.button.textContent = "?";
+
                     item.button.setAttribute(
                         "aria-label",
                         "Hidden card"
                     );
                 }
+
             });
 
             message.textContent = "⭐ Bonus star found!";
@@ -464,10 +523,12 @@ function flipCard(button, card) {
         secondCard = null;
 
         if (matchedPairs === 12) {
+
             clearInterval(timerInterval);
 
             message.textContent =
                 "🎉 Congratulations! You found all 12 pairs!";
+
         }
 
         return;
@@ -502,22 +563,27 @@ function flipCard(button, card) {
     }, 900);
 }
 
-// START GAME
+// INITIALIZE GAME
 
 startGame();
 
-// OFFLINE SERVICE WORKER
+// SERVICE WORKER
 
 if ("serviceWorker" in navigator) {
+
     window.addEventListener("load", () => {
+
         navigator.serviceWorker.register("./service-worker.js")
             .catch(error => {
                 console.log("Service worker:", error);
             });
+
     });
+
 }
 
 </script>
 
 </body>
 </html>
+```
