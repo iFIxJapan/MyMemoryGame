@@ -5,11 +5,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2563eb">
+
 <title>My Memory Game</title>
+
 <link rel="manifest" href="manifest.json">
 
 <style>
-* { box-sizing: border-box; }
+* {
+    box-sizing: border-box;
+}
 
 body {
     margin: 0;
@@ -25,7 +29,9 @@ h1 {
     margin: 12px 0 5px;
 }
 
-.subtitle { color: #555; }
+.subtitle {
+    color: #555;
+}
 
 .info {
     display: flex;
@@ -71,7 +77,9 @@ h1 {
     border: 2px solid #22a05a;
 }
 
-.card:disabled { opacity: 1; }
+.card:disabled {
+    opacity: 1;
+}
 
 .control {
     display: inline-block;
@@ -123,16 +131,19 @@ footer {
 
 <div class="game" id="game"></div>
 
-<div id="message">Good luck! Find the matching pairs.</div>
+<div id="message">
+    Good luck! Find the matching pairs.
+</div>
 
 <div>
     <button class="control" onclick="startGame()">
         🔄 Restart
     </button>
 
-    <button class="control music-button" id="musicButton"
+    <button class="control music-button"
+            id="musicButton"
             onclick="toggleMusic()">
-        🎵 Music: ON
+        🔇 Music: OFF
     </button>
 
     <br>
@@ -150,6 +161,9 @@ footer {
 </footer>
 
 <script>
+
+// GAME SETTINGS
+
 const emojis = [
     "🐱", "🐶", "🐼", "🦊",
     "🐸", "🦁", "🐵", "🐰",
@@ -166,13 +180,13 @@ let seconds = 0;
 let timerInterval = null;
 let started = false;
 
-// Music settings
-let musicEnabled = true;
+// MUSIC SETTINGS
+
+let musicEnabled = false;
 let audioContext = null;
 let musicTimer = null;
 let musicStep = 0;
 
-// Original cheerful melody
 const melody = [
     523.25, 659.25, 783.99, 659.25,
     587.33, 698.46, 880.00, 698.46,
@@ -180,11 +194,15 @@ const melody = [
     880.00, 783.99, 659.25, 523.25
 ];
 
+// PAGE ELEMENTS
+
 const game = document.getElementById("game");
 const movesDisplay = document.getElementById("moves");
 const timerDisplay = document.getElementById("timer");
 const message = document.getElementById("message");
 const musicButton = document.getElementById("musicButton");
+
+// SHUFFLE CARDS
 
 function shuffle(array) {
     for (let i = array.length - 1; i > 0; i--) {
@@ -194,7 +212,8 @@ function shuffle(array) {
     return array;
 }
 
-// Play one soft musical note
+// PLAY ONE MUSIC NOTE
+
 function playNote(frequency) {
     if (!audioContext || !musicEnabled) return;
 
@@ -204,22 +223,30 @@ function playNote(frequency) {
     oscillator.type = "sine";
     oscillator.frequency.value = frequency;
 
-    gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(
-        0.045, audioContext.currentTime + 0.04
+    gain.gain.setValueAtTime(
+        0.0001,
+        audioContext.currentTime
     );
+
     gain.gain.exponentialRampToValueAtTime(
-        0.0001, audioContext.currentTime + 0.22
+        0.10,
+        audioContext.currentTime + 0.04
+    );
+
+    gain.gain.exponentialRampToValueAtTime(
+        0.0001,
+        audioContext.currentTime + 0.25
     );
 
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
 
     oscillator.start();
-    oscillator.stop(audioContext.currentTime + 0.24);
+    oscillator.stop(audioContext.currentTime + 0.27);
 }
 
-// Play the melody continuously
+// MUSIC LOOP
+
 function musicLoop() {
     if (!musicEnabled) return;
 
@@ -227,17 +254,18 @@ function musicLoop() {
 
     musicStep = (musicStep + 1) % melody.length;
 
-    musicTimer = setTimeout(musicLoop, 250);
+    musicTimer = setTimeout(musicLoop, 300);
 }
 
-// Start music after user interaction
-function startMusic() {
-    if (!musicEnabled || musicTimer !== null) return;
+// START MUSIC
 
-    const Audio = window.AudioContext || window.webkitAudioContext;
+function startMusic() {
+    const Audio = window.AudioContext ||
+                  window.webkitAudioContext;
 
     if (!Audio) {
-        musicButton.textContent = "🎵 Music unavailable";
+        musicButton.textContent = "🎵 Audio unavailable";
+        musicEnabled = false;
         return;
     }
 
@@ -245,14 +273,22 @@ function startMusic() {
         audioContext = new Audio();
     }
 
+    // Resume audio directly after the button tap
     audioContext.resume().then(() => {
-        if (musicEnabled && musicTimer === null) {
-            musicLoop();
-        }
+
+        if (!musicEnabled || musicTimer !== null) return;
+
+        musicButton.textContent = "🔊 Music: ON";
+
+        musicLoop();
+
     }).catch(error => {
-        console.log("Audio could not start:", error);
+        console.log("Music error:", error);
+        musicButton.textContent = "⚠️ Tap Music Again";
     });
 }
+
+// STOP MUSIC
 
 function stopMusic() {
     if (musicTimer !== null) {
@@ -260,24 +296,27 @@ function stopMusic() {
         musicTimer = null;
     }
 
-    if (audioContext && audioContext.state === "running") {
+    if (audioContext &&
+        audioContext.state === "running") {
         audioContext.suspend();
     }
 }
 
+// MUSIC BUTTON
+
 function toggleMusic() {
     musicEnabled = !musicEnabled;
 
-    musicButton.textContent = musicEnabled
-        ? "🎵 Music: ON"
-        : "🔇 Music: OFF";
-
     if (musicEnabled) {
+        musicButton.textContent = "🔊 Starting...";
         startMusic();
     } else {
         stopMusic();
+        musicButton.textContent = "🔇 Music: OFF";
     }
 }
+
+// GAME TIMER
 
 function startTimer() {
     if (started) return;
@@ -287,12 +326,20 @@ function startTimer() {
     timerInterval = setInterval(() => {
         seconds++;
 
-        const min = String(Math.floor(seconds / 60)).padStart(2, "0");
-        const sec = String(seconds % 60).padStart(2, "0");
+        const min = String(
+            Math.floor(seconds / 60)
+        ).padStart(2, "0");
+
+        const sec = String(
+            seconds % 60
+        ).padStart(2, "0");
 
         timerDisplay.textContent = min + ":" + sec;
+
     }, 1000);
 }
+
+// START OR RESTART GAME
 
 function startGame() {
     clearInterval(timerInterval);
@@ -316,7 +363,9 @@ function startGame() {
 
     movesDisplay.textContent = "0";
     timerDisplay.textContent = "00:00";
-    message.textContent = "Good luck! Find the matching pairs.";
+
+    message.textContent =
+        "Good luck! Find the matching pairs.";
 
     game.innerHTML = "";
 
@@ -335,7 +384,10 @@ function startGame() {
     });
 }
 
+// FLIP CARD
+
 function flipCard(button, card) {
+
     if (
         locked ||
         button.classList.contains("open") ||
@@ -343,7 +395,6 @@ function flipCard(button, card) {
     ) return;
 
     startTimer();
-    startMusic();
 
     button.textContent = card.emoji;
     button.classList.add("open");
@@ -359,7 +410,8 @@ function flipCard(button, card) {
     moves++;
     movesDisplay.textContent = moves;
 
-    // Special bonus star
+    // BONUS STAR
+
     if (
         firstCard.card.emoji === "⭐" ||
         secondCard.card.emoji === "⭐"
@@ -369,7 +421,9 @@ function flipCard(button, card) {
         const selectedCards = [firstCard, secondCard];
 
         setTimeout(() => {
+
             selectedCards.forEach(item => {
+
                 if (item.card.emoji === "⭐") {
                     item.button.classList.add("matched");
                     item.button.disabled = true;
@@ -377,7 +431,8 @@ function flipCard(button, card) {
                     item.button.classList.remove("open");
                     item.button.textContent = "?";
                     item.button.setAttribute(
-                        "aria-label", "Hidden card"
+                        "aria-label",
+                        "Hidden card"
                     );
                 }
             });
@@ -387,13 +442,16 @@ function flipCard(button, card) {
             firstCard = null;
             secondCard = null;
             locked = false;
+
         }, 700);
 
         return;
     }
 
-    // Matching pair
+    // MATCHING PAIR
+
     if (firstCard.card.emoji === secondCard.card.emoji) {
+
         firstCard.button.classList.add("matched");
         secondCard.button.classList.add("matched");
 
@@ -407,6 +465,7 @@ function flipCard(button, card) {
 
         if (matchedPairs === 12) {
             clearInterval(timerInterval);
+
             message.textContent =
                 "🎉 Congratulations! You found all 12 pairs!";
         }
@@ -414,34 +473,50 @@ function flipCard(button, card) {
         return;
     }
 
-    // Cards do not match
+    // NOT MATCHING
+
     locked = true;
 
     setTimeout(() => {
+
         firstCard.button.textContent = "?";
         secondCard.button.textContent = "?";
 
         firstCard.button.classList.remove("open");
         secondCard.button.classList.remove("open");
 
-        firstCard.button.setAttribute("aria-label", "Hidden card");
-        secondCard.button.setAttribute("aria-label", "Hidden card");
+        firstCard.button.setAttribute(
+            "aria-label",
+            "Hidden card"
+        );
+
+        secondCard.button.setAttribute(
+            "aria-label",
+            "Hidden card"
+        );
 
         firstCard = null;
         secondCard = null;
         locked = false;
+
     }, 900);
 }
 
+// START GAME
+
 startGame();
 
-// Register offline service worker
+// OFFLINE SERVICE WORKER
+
 if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
         navigator.serviceWorker.register("./service-worker.js")
-            .catch(error => console.log("Service worker:", error));
+            .catch(error => {
+                console.log("Service worker:", error);
+            });
     });
 }
+
 </script>
 
 </body>
